@@ -6,7 +6,7 @@ revoke all on table public.control_rooms from public,anon,authenticated;
 create or replace function public.control_game(p_action text,p_room text,p_token uuid,p_data jsonb default '{}'::jsonb)
 returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $$
 declare
- c text:=upper(trim(coalesce(p_room,''))); d public.control_rooms%rowtype; s jsonb; p jsonb; pid text; host boolean; phase text; r int; n int; nm text; v text; q jsonb; rec text; players jsonb; stats jsonb; rounds jsonb; label text; g text; i int; a jsonb;
+ c text:=upper(trim(coalesce(p_room,''))); d public.control_rooms%rowtype; s jsonb; p jsonb; pid text; host boolean; phase text; r int; n int; nm text; v text; q jsonb; rec text; players jsonb; stats jsonb; rounds jsonb; label text; g text; i int; a jsonb; now_ms bigint:=floor(extract(epoch from clock_timestamp())*1000);
  questions jsonb:='[
  {"title":"The free afternoon","question":"You suddenly have a completely free afternoon. What would you choose?","a":"Go out with friends","b":"Stay home and recharge","ra":"Time with friends creates connections and memories you cannot get from another afternoon scrolling alone. An unexpected free afternoon is a great chance to reconnect.","rb":"Free time is rare. Protecting an afternoon for yourself helps you recharge without needing to meet anyone’s expectations. You can see friends another day."},
  {"title":"The unexpected challenge","question":"Your group can try a new activity at camp. Which do you choose?","a":"Try something unfamiliar","b":"Choose something you know you enjoy","ra":"Trying something new is how you discover abilities you never knew you had. A camp is the perfect low-risk place to stretch yourself.","rb":"Choosing something you already enjoy means you can relax, involve others and make the most of limited time. Familiar does not mean boring."},
@@ -39,12 +39,24 @@ begin
        s:=jsonb_set(s,'{players}',(s->'players')||jsonb_build_array(p));
      end if;
    elsif not host and pid is null then raise exception 'Join the room first';
-   elsif p_action='state' then null;
+   elsif p_action='state' then
+     if phase in ('initial','final') and coalesce((s->>'auto')::boolean,false) and
+        (coalesce((s->>'deadline')::bigint,0)<=now_ms or (select count(*) from jsonb_object_keys(s #> array['responses',r::text,phase]))=n) then
+       if phase='initial' then s:=s||jsonb_build_object('phase','final','deadline',now_ms+45000);
+       elsif r>=jsonb_array_length(questions) then s:=s||jsonb_build_object('phase','results','deadline',0);
+       else s:=jsonb_set(s,array['responses',(r+1)::text],jsonb_build_object('initial','{}'::jsonb,'final','{}'::jsonb),true)||jsonb_build_object('phase','initial','round',r+1,'deadline',now_ms+30000);end if;
+     end if;
+   elsif p_action='pause' then
+     if not host or phase not in ('initial','final') then raise exception 'Only host can pause';end if;
+     s:=s||jsonb_build_object('auto',false,'remaining',greatest(0,coalesce((s->>'deadline')::bigint,now_ms)-now_ms),'deadline',0);
+   elsif p_action='resume' then
+     if not host or phase not in ('initial','final') then raise exception 'Only host can resume';end if;
+     s:=s||jsonb_build_object('auto',true,'deadline',now_ms+greatest(1000,coalesce((s->>'remaining')::bigint,case when phase='initial' then 30000 else 45000 end)));
    elsif p_action='start' then
      if not host or phase<>'lobby' or n<3 then raise exception 'At least three participants are needed';end if;
      select jsonb_agg(x||jsonb_build_object('group',case ((rn-1)%3) when 0 then 'a' when 1 then 'b' else 'control' end) order by ord) into players
        from (select x,ord,row_number() over(order by random()) rn from jsonb_array_elements(s->'players') with ordinality j(x,ord)) t;
-     s:=s||jsonb_build_object('phase','initial','round',1,'players',players,'responses',jsonb_build_object('1',jsonb_build_object('initial','{}'::jsonb,'final','{}'::jsonb)));
+     s:=s||jsonb_build_object('phase','initial','round',1,'auto',true,'deadline',now_ms+30000,'players',players,'responses',jsonb_build_object('1',jsonb_build_object('initial','{}'::jsonb,'final','{}'::jsonb)));
    elsif p_action in ('initial','final') then
      if host or phase<>p_action then raise exception 'Voting is not open';end if;
      v:=p_data->>'choice';if v is null or v not in ('a','b','skip') then raise exception 'Choose an option';end if;
@@ -52,17 +64,17 @@ begin
      s:=jsonb_set(s,array['responses',r::text,p_action,pid],to_jsonb(v),true);
    elsif p_action='advice' then
      if not host or phase<>'initial' then raise exception 'Only host can advance';end if;
-     s:=s||jsonb_build_object('phase','final');
+     s:=s||jsonb_build_object('phase','final','deadline',case when coalesce((s->>'auto')::boolean,false) then now_ms+45000 else 0 end,'remaining',45000);
    elsif p_action='next' then
      if not host or phase<>'final' then raise exception 'Only host can advance';end if;
-     if r>=jsonb_array_length(questions) then s:=s||jsonb_build_object('phase','results');
-     else s:=jsonb_set(s,array['responses',(r+1)::text],jsonb_build_object('initial','{}'::jsonb,'final','{}'::jsonb),true)||jsonb_build_object('phase','initial','round',r+1);end if;
+     if r>=jsonb_array_length(questions) then s:=s||jsonb_build_object('phase','results','deadline',0);
+     else s:=jsonb_set(s,array['responses',(r+1)::text],jsonb_build_object('initial','{}'::jsonb,'final','{}'::jsonb),true)||jsonb_build_object('phase','initial','round',r+1,'deadline',case when coalesce((s->>'auto')::boolean,false) then now_ms+30000 else 0 end,'remaining',30000);end if;
    elsif p_action='end' then
      if not host or phase not in ('initial','final') then raise exception 'Only host can reveal results';end if;
-     s:=s||jsonb_build_object('phase','results');
+     s:=s||jsonb_build_object('phase','results','deadline',0);
    else raise exception 'Unknown action';
    end if;
-   if p_action<>'state' then update public.control_rooms set state=s,touched_at=now() where code=c;end if;
+   if p_action<>'state' or s is distinct from d.state then update public.control_rooms set state=s,touched_at=now() where code=c;end if;
  end if;
  phase:=s->>'phase';r:=(s->>'round')::int;n:=jsonb_array_length(s->'players');
  q:=questions->(r-1);
@@ -85,6 +97,7 @@ begin
  end if;
  return jsonb_build_object('room',c,'host',host,'phase',phase,'round',r,'count',n,'total_rounds',jsonb_array_length(questions),
     'roster',case when host and phase='lobby' then (select coalesce(jsonb_agg(x->>'name'),'[]'::jsonb) from jsonb_array_elements(s->'players') j(x)) else '[]'::jsonb end,
+    'auto',coalesce((s->>'auto')::boolean,false),'deadline',coalesce((s->>'deadline')::bigint,0),'remaining',coalesce((s->>'remaining')::bigint,0),
     'question',case when r>0 then q-'ra'-'rb' else null end,
     'submitted',case when not host and phase in ('initial','final') then coalesce((s #> array['responses',r::text,phase])?pid,false) else false end,
     'received',case when phase in ('initial','final') then (select count(*) from jsonb_object_keys(s #> array['responses',r::text,phase])) else 0 end,
