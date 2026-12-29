@@ -101,7 +101,7 @@ begin
    if is_host then raise exception 'Use a separate player terminal';end if;
    if p is null then
      if phase<>'lobby' then raise exception 'The mission has already started';end if;
-     if n>=18 then raise exception 'The crew is full';end if;
+     if n>=36 then raise exception 'The crew is full';end if;
      name:=left(trim(coalesce(p_data->>'name','')),24);
      if name='' then raise exception 'Enter a nickname';end if;
      if exists(select 1 from jsonb_array_elements(s->'players') where lower(value->>'name')=lower(name)) then raise exception 'Nickname is already in use';end if;
@@ -120,14 +120,14 @@ begin
    else
      if n<4 then raise exception 'At least 4 crew are required';end if;
      r:=r+1;
-     select array_agg(id) into selected from (select value->>'id' as id from jsonb_array_elements(s->'players') order by random() limit case when n>=9 then 2 else 1 end) as sampled;
+     select array_agg(id) into selected from (select value->>'id' as id from jsonb_array_elements(s->'players') order by random() limit case when n>=30 then 5 when n>=24 then 4 when n>=16 then 3 when n>=9 then 2 else 1 end) as sampled;
      select jsonb_agg(jsonb_set(x,'{echo}',to_jsonb((x->>'id')=any(selected))) order by ord) into new_players from jsonb_array_elements(s->'players') with ordinality a(x,ord);
      secret:=case when r=2 then lpad(floor(random()*10000)::int::text,4,'0') when r=3 then substr('ABCD',floor(random()*4)::int+1,1) else null end;
      s:=s||jsonb_build_object('phase','briefing','round',r,'players',new_players,'answers','{}'::jsonb,'votes','{}'::jsonb,'secret',secret,'result',null,'solution',null,'deadline',0);
    end if;
  elsif p_action='launch' then
    if not is_host or phase<>'briefing' then raise exception 'Only command can launch this mission';end if;
-   s:=s||jsonb_build_object('phase','mission','deadline',now_ms+case r when 1 then 50000 when 2 then 80000 else 60000 end);
+   s:=s||jsonb_build_object('phase','mission','deadline',now_ms+case when n>=18 then case r when 1 then 75000 when 2 then 105000 else 90000 end else case r when 1 then 50000 when 2 then 80000 else 60000 end end);
  elsif p_action='answer' then
    if is_host or phase<>'mission' then raise exception 'Transmissions are not open';end if;
    if (s->'answers')?pid then raise exception 'Your transmission is already locked';end if;
@@ -144,7 +144,7 @@ begin
    ans:=p_data->>'solution';
    if r=2 and (ans is null or ans !~ '^[0-9]{4}$') then raise exception 'Enter a four-digit code';end if;
    if r=3 and (ans is null or ans !~ '^[ABCD]$') then raise exception 'Choose a pod';end if;
-   s:=s||jsonb_build_object('phase','vote','solution',ans,'deadline',now_ms+35000);
+   s:=s||jsonb_build_object('phase','vote','solution',ans,'deadline',now_ms+case when n>=18 then 50000 else 35000 end);
  elsif p_action='vote' then
    if is_host or phase<>'vote' then raise exception 'Voting is not open';end if;
    if (s->'votes')?pid then raise exception 'Your vote is already locked';end if;
