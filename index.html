@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Signal Room — Social deduction</title>
+<style>
+:root{color-scheme:dark;--bg:#101925;--panel:#192636;--line:#304759;--text:#eef5f5;--muted:#a6bac2;--mint:#79f0c0;--amber:#ffbc76;--red:#ff8b96}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 0,#223c44 0,transparent 45%),var(--bg);font:16px/1.5 system-ui,-apple-system,sans-serif;color:var(--text);min-height:100dvh}button,input,textarea,select{font:inherit}button{cursor:pointer;border:0;border-radius:10px;min-height:48px;padding:12px 18px;font-weight:750;background:var(--mint);color:#112c2b;transition:filter .15s,transform .15s}button:hover{filter:brightness(1.1)}button:active{transform:translateY(1px)}button:disabled{opacity:.4;cursor:not-allowed}button.secondary{background:#263b4a;color:var(--text);border:1px solid var(--line)}button.danger{background:#482a37;color:#ffb9c0}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--amber);outline-offset:3px}input,textarea{border:1px solid var(--line);border-radius:10px;background:#101b29;color:var(--text);padding:14px;width:100%;min-width:0}label{display:block;margin:12px 0 6px;font-weight:700}textarea{min-height:112px;resize:vertical}main{max-width:1120px;margin:auto;padding:26px 20px 64px}header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:40px}.brand{display:flex;align-items:center;gap:11px;font-weight:850;letter-spacing:.13em;font-size:15px}.logo{width:32px;height:32px;display:grid;place-items:center;background:var(--mint);color:#122a29;border-radius:8px;font-size:20px}.status{color:var(--muted);font-size:12px;text-align:right}.eyebrow{font-size:12px;letter-spacing:.12em;font-weight:800;color:var(--mint);text-transform:uppercase}h1{font-size:clamp(32px,6vw,64px);line-height:1.05;letter-spacing:-.04em;margin:8px 0 16px}h2{font-size:clamp(23px,4vw,36px);line-height:1.15;margin:8px 0 12px}h3{margin:0 0 10px}p{margin:8px 0 16px;color:var(--muted)}.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,3vw,32px);min-width:0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:16px}.hero{max-width:760px;margin-bottom:32px}.hero p{font-size:19px}.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.row>*{flex:0 1 auto}.row .grow{flex:1}.bigcode{font:900 clamp(45px,8vw,80px)/1.2 ui-monospace,monospace;letter-spacing:.08em;color:var(--mint);word-break:break-all}.muted{color:var(--muted)}.small{font-size:13px}.players{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:8px;margin:18px 0}.player{display:flex;gap:8px;align-items:center;background:#101b29;border:1px solid var(--line);padding:11px;border-radius:9px;overflow-wrap:anywhere}.player .dot{height:8px;width:8px;background:var(--mint);border-radius:50%;flex:none}.player.offline .dot{background:#74818a}.player.done{border-color:#568768}.error{background:#382732;color:#ffd1d4;padding:12px;border-radius:9px;margin-bottom:14px}.notice{border-left:3px solid var(--amber);padding:8px 12px;color:#f8d8b5;background:#302d2c;border-radius:5px;margin:14px 0}.prompt{font-weight:850;font-size:clamp(27px,5vw,44px);line-height:1.12;overflow-wrap:anywhere;margin:12px 0 22px}.answer{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text);font-size:21px;font-weight:650;margin-top:8px}.tag{font-size:12px;font-weight:800;color:var(--mint);text-transform:uppercase;letter-spacing:.08em}.tag.echo{color:var(--amber)}.bar{height:9px;border-radius:6px;background:#101b29;overflow:hidden;margin:10px 0 18px}.bar i{display:block;height:100%;background:var(--mint)}.vote{display:block;width:100%;text-align:left;margin:8px 0}.voted{border:2px solid var(--mint)!important}.divider{height:1px;background:var(--line);margin:24px 0}.score{font-size:32px;font-weight:900;color:var(--mint)}.link{color:var(--mint);text-decoration:underline;overflow-wrap:anywhere}.phase{display:flex;gap:8px;margin:12px 0 24px}.phase span{flex:1;height:4px;border-radius:4px;background:var(--line)}.phase span.on{background:var(--mint)}#app{display:grid;gap:16px}.subtitle{font-size:clamp(15px,2vw,20px)}.roomhead{display:flex;justify-content:space-between;align-items:flex-start;gap:15px;flex-wrap:wrap}.pill{background:#25423e;border-radius:100px;color:var(--mint);padding:6px 11px;font-size:13px;font-weight:750}.full{width:100%}@media(max-width:600px){main{padding:18px 14px 40px}header{margin-bottom:25px}.card{border-radius:14px}.row .grow{min-width:100%}.bigcode{font-size:46px}}
+</style>
+<script defer src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+</head>
+<body><main><header><div class="brand"><span class="logo">≋</span>SIGNAL ROOM</div><div class="status" id="status">Ready</div></header><div id="app" aria-live="polite"></div></main>
+<script>
+'use strict';
+const APP=document.getElementById('app'), STATUS=document.getElementById('status');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>crypto.getRandomValues(new Uint32Array(4)).join('-');
+const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const makeCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),x=>alphabet[x%alphabet.length]).join('');
+const PAIRS=[
+['Describe the perfect beach day in three words.','Describe the perfect pool day in three words.'],
+['Name something you would pack for a camping trip.','Name something you would pack for a hotel stay.'],
+['What is the best thing to do on a rainy afternoon?','What is the best thing to do on a sunny afternoon?'],
+['What is one thing a great teacher does?','What is one thing a great coach does?'],
+['Name a food that tastes better hot.','Name a food that tastes better cold.'],
+['What superpower would make school easier?','What superpower would make travel easier?'],
+['What sound would you hear at a busy market?','What sound would you hear at an amusement park?'],
+['What is one thing you would find in a library?','What is one thing you would find in a classroom?'],
+['Give a terrible name for a pirate ship.','Give a terrible name for a spaceship.'],
+['What is one thing that makes a party memorable?','What is one thing that makes a road trip memorable?'],
+['Describe a dream island getaway in three words.','Describe a dream mountain getaway in three words.'],
+['What would you do if your phone battery was at 1%?','What would you do if your internet stopped working?'],
+['Name an animal that would be a terrible roommate.','Name an animal that would be a terrible classmate.'],
+['What would you buy with ten dollars at a food court?','What would you buy with ten dollars at a supermarket?'],
+['What is one thing you should never forget at an airport?','What is one thing you should never forget at a ferry terminal?'],
+['What would make a good secret clubhouse?','What would make a good secret hideout?']
+];
+let mode='home', peer=null, conn=null, room=null, players=new Map(), state=null, error='', pending=false, demo=false, reconnectTimer=null, joinData=null, draft='', voteChoice='';
+let host={phase:'lobby',round:0,pair:null,echoes:new Set(),answers:new Map(),votes:new Map(),score:{crew:0,echo:0},order:[],result:null};
+const setStatus=s=>STATUS.textContent=s;
+const codePrefix='signal-room-2026-';
+function shuffle(a){let b=[...a];for(let i=b.length-1;i>0;i--){let j=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1);[b[i],b[j]]=[b[j],b[i]]}return b}
+function showError(s){error=s;render()}
+function copyText(s){navigator.clipboard?.writeText(s).then(()=>setStatus('Copied!')).catch(()=>showError('Copy failed. Select and copy the room link manually.'))}
+function clean(s,n){return typeof s==='string'?s.trim().slice(0,n):''}
+function connected(){return [...players.values()].filter(p=>p.online)}
+function active(){return host.order.map(id=>players.get(id)).filter(Boolean)}
+function countOnline(){return connected().length}
+function resetHost(){players=new Map();host={phase:'lobby',round:0,pair:null,echoes:new Set(),answers:new Map(),votes:new Map(),score:{crew:0,echo:0},order:[],result:null};error='';demo=false}
+function cleanup(){clearTimeout(reconnectTimer);try{conn?.close()}catch{}try{peer?.destroy()}catch{}peer=null;conn=null;pending=false;joinData=null;state=null;draft='';voteChoice='';mode='home';error='';setStatus('Ready');render()}
+function checkPeer(){if(typeof Peer!=='function'){showError('The networking library could not load. Check internet access or use Practice mode.');return false}return true}
+function startHost(practice=false){
+ if(!practice&&!checkPeer())return;
+ resetHost();mode='host';demo=practice;room=practice?'DEMO':makeCode();pending=!practice;setStatus(practice?'Practice mode':'Opening room…');render();
+ if(practice){['Alex','Kai','Jamie','Morgan','Sam'].forEach((name,i)=>players.set('bot'+i,{id:'bot'+i,name,online:true,bot:true}));render();return}
+ openHost();
+}
+function openHost(){peer=new Peer(codePrefix+room,{debug:0});peer.on('open',()=>{pending=false;setStatus('Room online');render()});peer.on('connection',c=>{c.on('data',msg=>receiveHost(c,msg));c.on('close',()=>{let p=[...players.values()].find(p=>p.conn===c);if(p){p.online=false;p.conn=null;broadcast()}});c.on('error',()=>{let p=[...players.values()].find(p=>p.conn===c);if(p){p.online=false;p.conn=null;broadcast()}})});peer.on('disconnected',()=>{setStatus('Signalling interrupted');try{peer.reconnect()}catch{}});peer.on('error',e=>{if(e.type==='unavailable-id'&&pending){peer.destroy();room=makeCode();openHost();return}pending=false;showError('Room connection problem: '+e.type+'. Try again on a different network.');setStatus('Connection problem')})}
+function receiveHost(c,m){
+ if(!m||typeof m!=='object')return;
+ if(m.type==='join'){
+  const id=clean(m.token,100), name=clean(m.name,24);
+  if(!id||!name){c.send({type:'error',message:'Enter a nickname.'});return}
+  const existing=players.get(id);
+  if(!existing&&(host.phase!=='lobby'||players.size>=18)){c.send({type:'error',message:host.phase==='lobby'?'Room is full.':'A round is underway. Ask the host to open the lobby.'});return}
+  if(!existing&&[...players.values()].some(p=>p.name.toLowerCase()===name.toLowerCase())){c.send({type:'error',message:'That nickname is already taken.'});return}
+  if(existing&&existing.conn&&existing.conn!==c)existing.conn.close();
+  players.set(id,{id,name:existing?.name||name,online:true,conn:c});broadcast();return
+ }
+ let p=[...players.values()].find(p=>p.conn===c);if(!p||!host.order.includes(p.id)||m.round!==host.round)return;
+ if(m.type==='answer'&&host.phase==='clues'&&!host.answers.has(p.id)){
+  const a=clean(m.answer,180);if(a){host.answers.set(p.id,a);broadcast()}
+ }
+ if(m.type==='vote'&&host.phase==='vote'&&!host.votes.has(p.id)&&host.order.includes(m.target)&&m.target!==p.id){host.votes.set(p.id,m.target);broadcast()}
+}
+function snapshotFor(id){
+ let p=players.get(id), playing=host.order.includes(id), phase=host.phase;
+ const reveal=['discuss','vote','results'].includes(phase);
+ return {room,phase,round:host.round,score:host.score,me:id,name:p?.name,playing,roster:[...players.values()].map(x=>({id:x.id,name:x.name,online:x.online,active:host.order.includes(x.id),answered:host.answers.has(x.id),voted:host.votes.has(x.id)})),prompt:phase==='clues'&&playing?host.pair[host.echoes.has(id)?1:0]:null,role:playing&&phase==='clues'?(host.echoes.has(id)?'Echo':'Crew'):null,submitted:host.answers.has(id),voted:host.votes.has(id),answers:reveal?host.order.map(x=>({id:x,name:players.get(x)?.name,answer:host.answers.get(x)||'No clue submitted'})):[],result:phase==='results'?host.result:null};
+}
+function broadcast(){for(const p of players.values())if(p.online&&p.conn?.open){try{p.conn.send({type:'state',data:snapshotFor(p.id)})}catch{}}render()}
+function startRound(){
+ if(countOnline()<4){showError('At least four connected players are needed.');return}
+ error='';host.round++;host.order=shuffle(connected().map(p=>p.id));host.echoes=new Set(shuffle(host.order).slice(0,host.order.length>=9?2:1));host.pair=PAIRS[(host.round-1)%PAIRS.length];if(crypto.getRandomValues(new Uint8Array(1))[0]%2)host.pair=[host.pair[1],host.pair[0]];
+ host.answers=new Map();host.votes=new Map();host.result=null;host.phase='clues';
+ if(demo)for(const p of active())host.answers.set(p.id,host.echoes.has(p.id)?'Something unexpected':'A good time with friends');
+ broadcast()
+}
+function changePhase(phase){error='';host.phase=phase;if(demo&&phase==='vote'){for(const p of active()){const targets=host.order.filter(id=>id!==p.id);host.votes.set(p.id,targets[Math.floor(Math.random()*targets.length)])}}broadcast()}
+function finishRound(){let counts={};for(const id of host.order)counts[id]=0;for(const t of host.votes.values())counts[t]=(counts[t]||0)+1;let max=Math.max(...Object.values(counts),0);let top=Object.keys(counts).filter(id=>max>0&&counts[id]===max);
+ let caught=top.length===1&&host.echoes.has(top[0]);if(caught)host.score.crew++;else host.score.echo++;
+ host.result={winner:caught?'Crew':'Echo',top:top.map(id=>players.get(id)?.name),echoes:[...host.echoes].map(id=>players.get(id)?.name),counts:host.order.map(id=>({name:players.get(id)?.name,votes:counts[id],echo:host.echoes.has(id)})).sort((a,b)=>b.votes-a.votes),crewPrompt:host.pair[0],echoPrompt:host.pair[1]};
+ host.phase='results';broadcast()
+}
+function lobby(){host.phase='lobby';host.order=[];host.echoes=new Set();host.answers.clear();host.votes.clear();for(const[id,p]of players)if(!p.online)players.delete(id);broadcast()}
+function startJoin(name,code){if(!checkPeer())return;name=clean(name,24);code=code.toUpperCase().replace(/[^A-Z2-9]/g,'').slice(0,6);if(!name||code.length!==6){showError('Enter a nickname and a six-character room code.');return}error='';mode='player';room=code;pending=true;draft='';voteChoice='';let token;try{token=sessionStorage.getItem('signal-token:'+code)||uid();sessionStorage.setItem('signal-token:'+code,token)}catch{token=uid()}joinData={name,token,code};setStatus('Connecting…');render();openPlayer()}
+function openPlayer(){
+ clearTimeout(reconnectTimer);try{peer?.destroy()}catch{}peer=new Peer(undefined,{debug:0});
+ peer.on('open',()=>{conn=peer.connect(codePrefix+joinData.code,{reliable:true,serialization:'json'});conn.on('open',()=>{conn.send({type:'join',token:joinData.token,name:joinData.name});setStatus('Waiting for host…')});conn.on('data',m=>{if(m?.type==='state'){if(!state||state.round!==m.data.round){draft='';voteChoice=''}state=m.data;pending=false;error='';setStatus('Connected');render()}else if(m?.type==='error'){pending=false;error=m.message;render()}});conn.on('close',()=>{if(mode==='player'){pending=false;setStatus('Disconnected');showError('Connection lost. Reconnect to the same room to continue.')}});conn.on('error',()=>{pending=false;showError('Connection failed. Check the room code and network.')})});
+ peer.on('error',e=>{pending=false;setStatus('Connection problem');showError('Could not join: '+e.type+'. Check the code and use the same Wi-Fi or hotspot as the host.')});reconnectTimer=setTimeout(()=>{if(pending){pending=false;showError('Connection timed out. Check the room code and network.');setStatus('Connection problem')}},17000)
+}
+function send(m){if(!conn?.open){showError('Not connected. Reconnect first.');return false}conn.send({...m,round:state.round});return true}
+function phaseBar(phase){const i=['lobby','clues','discuss','vote','results'].indexOf(phase);return '<div class="phase" aria-label="Round progress">'+Array.from({length:5},(_,x)=>'<span class="'+(x<=i?'on':'')+'"></span>').join('')+'</div>'}
+function playerList(roster){return '<div class="players">'+roster.map(p=>'<div class="player '+(!p.online?'offline':'')+' '+(p.answered||p.voted?'done':'')+'"><span class="dot"></span><span>'+esc(p.name)+'</span></div>').join('')+'</div>'}
+function progress(n,total){return '<p>'+n+' of '+total+' submitted</p><div class="bar"><i style="width:'+Math.min(100,total?n/total*100:0)+'%"></i></div>'}
+function answersHTML(a){return '<div class="grid">'+a.map(x=>'<div class="card"><span class="tag">'+esc(x.name)+'</span><div class="answer">'+esc(x.answer)+'</div></div>').join('')+'</div>'}
+function resultHTML(r){return '<div class="card"><div class="eyebrow">Round result</div><h1>'+esc(r.winner)+' win!</h1><p>'+ (r.top.length===1?'Most votes: '+esc(r.top[0]):r.top.length?'Tie: '+esc(r.top.join(', ')):'No votes cast')+'</p><h3>Echo'+(r.echoes.length>1?'es':'')+': '+esc(r.echoes.join(', '))+'</h3><div class="divider"></div><div class="grid"><div><div class="tag">Crew prompt</div><p>'+esc(r.crewPrompt)+'</p></div><div><div class="tag echo">Echo prompt</div><p>'+esc(r.echoPrompt)+'</p></div></div><div class="players">'+r.counts.map(x=>'<div class="player"><div class="grow">'+esc(x.name)+(x.echo?' · Echo':'')+'</div><b>'+x.votes+'</b></div>').join('')+'</div></div>'}
+function hostHeader(){return '<div class="roomhead"><div><div class="eyebrow">'+(demo?'Practice host':'Host dashboard')+'</div><h2>'+(host.phase==='lobby'?'Room lobby':'Round '+host.round)+'</h2></div><div class="row"><span class="pill">Crew '+host.score.crew+' : '+host.score.echo+' Echo</span><button class="secondary" data-action="exit">Leave room</button></div></div>'+phaseBar(host.phase)}
+function renderHome(){let code=new URLSearchParams(location.search).get('room')||'';return '<div class="hero"><div class="eyebrow">Live social deduction · 4–18 players</div><h1>Something is off.<br>Find the Echo.</h1><p>Everyone gets a private prompt. But some players get a slightly different one. Give a clue, compare the answers, and vote on who doesn’t belong.</p></div><div class="grid"><section class="card"><h2>Host a room</h2><p>Use a laptop or projector to manage the game. Keep this tab open while everyone plays.</p><button class="full" data-action="host">Create room</button><button class="secondary full" style="margin-top:10px" data-action="demo">Practice with bots</button></section><section class="card"><h2>Join a room</h2><form id="join"><label for="nickname">Nickname</label><input id="nickname" name="name" maxlength="24" required autocomplete="off" placeholder="Your name or nickname"><label for="code">Room code</label><input id="code" name="code" maxlength="6" required value="'+esc(code.slice(0,6))+'" autocapitalize="characters" autocomplete="off" placeholder="ABC123" style="text-transform:uppercase;letter-spacing:.1em"><button class="full" style="margin-top:16px" type="submit">Join game</button></form></section></div><div class="notice small">Use the same Wi-Fi or hotspot. Nicknames and answers are shown in the room; use respectful, non-personal clues. The host’s browser holds the game state, which ends when the host closes the room.</div>'}
+function renderHost(){let html=hostHeader(), p=host.phase, roster=[...players.values()].map(x=>({...x,answered:host.answers.has(x.id),voted:host.votes.has(x.id)})), total=host.order.length;
+ if(p==='lobby'){let url=new URL(location.href);url.search='?room='+room;html+='<div class="grid"><div class="card"><div class="eyebrow">Join code</div><div class="bigcode">'+esc(room)+'</div><p>'+ (pending?'Opening room…':'Open this game on your phone and enter the code.')+'</p><button class="secondary" data-action="copy" '+(demo?'disabled':'')+'>Copy invitation link</button></div><div class="card"><h3>'+countOnline()+' connected players</h3>'+playerList(roster)+'<button class="full" data-action="start" '+((pending||countOnline()<4)?'disabled':'')+'>Start round</button><p class="small">4–8 players: 1 Echo · 9–18: 2 Echoes</p></div></div>'}
+ if(p==='clues'){html+='<div class="card"><div class="eyebrow">Private prompts sent</div><h1>Write your clue.</h1><p>Players read their own prompt on their phones and submit a short answer. Don’t read prompts aloud.</p>'+progress(host.answers.size,total)+playerList(roster.filter(x=>host.order.includes(x.id)))+'<button data-action="discuss">Reveal clues'+(host.answers.size<total?' early':'')+'</button></div>'}
+ if(p==='discuss'){html+='<div class="card"><div class="eyebrow">Discussion</div><h1>Who sounds different?</h1><p>Read the clues and ask each other questions. No revealing your prompt or role.</p><button data-action="vote">Open voting</button></div>'+answersHTML(host.order.map(id=>({name:players.get(id)?.name,answer:host.answers.get(id)||'No clue submitted'})))}
+ if(p==='vote'){html+='<div class="card"><div class="eyebrow">Private vote</div><h1>Find the Echo.</h1><p>Each player votes for one other person. The Crew wins if one Echo gets the uniquely highest number of votes.</p>'+progress(host.votes.size,total)+'<button data-action="finish">Reveal results'+(host.votes.size<total?' early':'')+'</button></div>'}
+ if(p==='results')html+=resultHTML(host.result)+'<div class="row"><button data-action="start">Next round</button><button class="secondary" data-action="lobby">Return to lobby</button></div>';
+ return html}
+function renderPlayer(){if(!state)return '<div class="card"><h2>'+ (pending?'Connecting…':'Join room '+esc(room))+'</h2><p>Waiting for a connection to the host.</p><div class="row"><button class="secondary" data-action="exit">Home</button>'+(!pending?'<button data-action="reconnect">Reconnect</button>':'')+'</div></div>';let s=state;let html='<div class="roomhead"><div><div class="eyebrow">Room '+esc(s.room)+'</div><h2>'+esc(s.name)+'</h2></div><button class="secondary" data-action="exit">Leave</button></div>'+phaseBar(s.phase);if(error)html+='<button data-action="reconnect">Reconnect</button>';
+ if(s.phase==='lobby'||!s.playing){return html+'<div class="card"><h2>Waiting for the host</h2><p>Keep this page open. The round will start on the host’s screen.</p>'+playerList(s.roster)+'</div>'}
+ if(s.phase==='clues'){html+='<div class="card"><div class="tag '+(s.role==='Echo'?'echo':'')+'">Your role: '+esc(s.role)+'</div><p>'+ (s.role==='Echo'?'You have the alternate prompt. Blend in with the Crew.':'Give a genuine clue without revealing your prompt.')+'</p><div class="prompt">'+esc(s.prompt)+'</div>'+ (s.submitted?'<div class="pill">Clue submitted ✓</div><p>Wait for everyone to finish.</p>':'<form id="answer"><label for="clue">Your clue</label><textarea id="clue" maxlength="180" required placeholder="Your short answer…">'+esc(draft)+'</textarea><button type="submit" class="full" style="margin-top:10px">Send clue</button></form>')+'</div>'}
+ if(s.phase==='discuss')html+='<div class="card"><h2>Compare the clues</h2><p>Talk together. Who got a different prompt?</p></div>'+answersHTML(s.answers);
+ if(s.phase==='vote')html+='<div class="card"><h2>Who is an Echo?</h2><p>Vote for one other person.</p>'+(s.voted?'<div class="pill">Vote submitted ✓</div><p>Waiting for the host to reveal the results.</p>':s.roster.filter(p=>p.active&&p.id!==s.me).map(p=>'<button class="secondary vote" data-action="choose" data-id="'+esc(p.id)+'">'+esc(p.name)+'</button>').join(''))+'</div>'+answersHTML(s.answers);
+ if(s.phase==='results')html+=resultHTML(s.result)+'<p>Wait for the next round to begin.</p>';return html}
+function render(){const focused=document.activeElement?.id==='clue';if(focused&&mode==='player'&&state?.phase==='clues'&&!state.submitted)draft=document.activeElement.value;APP.innerHTML=(error?'<div class="error">'+esc(error)+'</div>':'')+(mode==='home'?renderHome():mode==='host'?renderHost():renderPlayer());if(focused&&document.getElementById('clue')){let el=document.getElementById('clue');el.focus();el.setSelectionRange(el.value.length,el.value.length)}}
+APP.addEventListener('input',e=>{if(e.target.id==='clue')draft=e.target.value});
+APP.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='join'){const f=new FormData(e.target);startJoin(String(f.get('name')),String(f.get('code')))}else if(e.target.id==='answer'){let a=clean(document.getElementById('clue').value,180);if(a&&send({type:'answer',answer:a})){e.target.querySelector('button').disabled=true}}});
+APP.addEventListener('click',e=>{let b=e.target.closest('button[data-action]');if(!b||b.disabled)return;switch(b.dataset.action){case'host':startHost();break;case'demo':startHost(true);break;case'exit':if(mode==='host'&&!confirm('Close this room? All current game progress will be lost.'))return;cleanup();break;case'copy':{let u=new URL(location.href);u.search='?room='+room;copyText(u.href);break}case'start':startRound();break;case'discuss':changePhase('discuss');break;case'vote':changePhase('vote');break;case'finish':finishRound();break;case'lobby':lobby();break;case'choose':if(confirm('Vote for '+b.textContent.trim()+'?')&&send({type:'vote',target:b.dataset.id})){for(const x of APP.querySelectorAll('button[data-action="choose"]'))x.disabled=true}break;case'reconnect':if(joinData){pending=true;error='';setStatus('Reconnecting…');render();openPlayer()}break}});
+render();
+</script></body></html>
