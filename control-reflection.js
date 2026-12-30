@@ -53,7 +53,7 @@ function hostScreen(){
  return '<section class="panel">'+heading('Anonymous reflections','匿名反思')+'<p class="rf-small">'+info.received+' / '+info.count+' submitted · No names attached.</p><div class="rf-results-nav">'+['1 · Control','2 · Freedom','3 · Commitment'].map((x,i)=>b(x,'tab'+i,tab===i?'selected':'secondary')).join('')+'</div>'+question(tab)+(tab===0?chart(ratings):responseCards(items))+'<div class="rf-buttonrow">'+(tab<2?b('Next question →','tab'+(tab+1),'full'):b('Back to game results','back','secondary'))+'</div><div class="rf-error" id="rf-error" role="alert"></div></section>';
 }
 function paint(force=false){
- const canLaunch=st&&['results','lobby'].includes(st.phase)&&(mode==='host'||(mode==='player'&&info&&info.phase!=='waiting'));
+ const canLaunch=st&&['results','lobby'].includes(st.phase)&&mode==='host';
  launch.hidden=!canLaunch||active;launchButton.textContent=mode==='player'?'Open reflection questions':info&&info.phase!=='waiting'?'View closing reflection':'Launch closing reflection';
  if(!active||!info||info.phase==='waiting'){root.hidden=true;app.hidden=false;return;}
  root.hidden=false;app.hidden=true;const sig=JSON.stringify([mode,info,tab,page]);
