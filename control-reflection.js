@@ -53,8 +53,8 @@ function hostScreen(){
  return '<section class="panel">'+heading('Anonymous reflections','匿名反思')+'<p class="rf-small">'+info.received+' / '+info.count+' submitted · No names attached.</p><div class="rf-results-nav">'+['1 · Control','2 · Freedom','3 · Commitment'].map((x,i)=>b(x,'tab'+i,tab===i?'selected':'secondary')).join('')+'</div>'+question(tab)+(tab===0?chart(ratings):responseCards(items))+'<div class="rf-buttonrow">'+(tab<2?b('Next question →','tab'+(tab+1),'full'):b('Back to game results','back','secondary'))+'</div><div class="rf-error" id="rf-error" role="alert"></div></section>';
 }
 function paint(force=false){
- const canLaunch=mode==='host'&&st&&['results','lobby'].includes(st.phase);
- launch.hidden=!canLaunch||active;launchButton.textContent=info&&info.phase!=='waiting'?'View closing reflection':'Launch closing reflection';
+ const canLaunch=st&&['results','lobby'].includes(st.phase)&&(mode==='host'||(mode==='player'&&info&&info.phase!=='waiting'));
+ launch.hidden=!canLaunch||active;launchButton.textContent=mode==='player'?'Open reflection questions':info&&info.phase!=='waiting'?'View closing reflection':'Launch closing reflection';
  if(!active||!info||info.phase==='waiting'){root.hidden=true;app.hidden=false;return;}
  root.hidden=false;app.hidden=true;const sig=JSON.stringify([mode,info,tab,page]);
  if(!force&&sig===signature)return;signature=sig;
@@ -78,9 +78,9 @@ async function update(action='state',data={}){
  }catch(e){if(action!=='state')showError(e.message);}
  finally{pending=false;const submit=document.getElementById('rf-submit');if(submit)submit.disabled=false;launchButton.disabled=false;}
 }
-launchButton.addEventListener('click',()=>{if(info&&info.phase!=='waiting'){active=true;paint(true);window.scrollTo(0,0);return;}launchButton.disabled=true;update('open').then(()=>{if(active)window.scrollTo(0,0)});});
+launchButton.addEventListener('click',()=>{if(info&&info.phase!=='waiting'){active=true;paint(true);window.scrollTo(0,0);return;}if(mode!=='host')return;launchButton.disabled=true;update('open').then(()=>{if(active)window.scrollTo(0,0)});});
 root.addEventListener('submit',e=>{if(e.target.id!=='rf-form')return;e.preventDefault();const data=new FormData(e.target);const submit=document.getElementById('rf-submit');submit.disabled=true;showError('');update('submit',{rating:data.get('rating')||'',thought:data.get('thought')||'',step:data.get('step')||''}).then(()=>{if(info?.submitted)window.scrollTo(0,0)});});
 root.addEventListener('click',e=>{const button=e.target.closest('[data-rf]');if(!button||button.disabled)return;const action=button.dataset.rf;if(action==='back'){active=false;paint(true);window.scrollTo(0,0);return;}if(action==='reveal'){if(info.received<info.count&&!confirm('Close submissions and reveal the anonymous results now?'))return;update('reveal');return;}if(action.startsWith('tab')){tab=Number(action.slice(3));page=0;paint(true);window.scrollTo(0,0);return;}if(action==='previous'||action==='more'){page+=action==='more'?1:-1;paint(true);}});
-setInterval(()=>{if(!syncContext())return;paint();if(info?.phase!=='closed'&&['lobby','results'].includes(st.phase))update();},1200);
+setInterval(()=>{if(!syncContext())return;paint();if(['lobby','results'].includes(st.phase))update();},1200);
 syncContext();paint();
 })();
